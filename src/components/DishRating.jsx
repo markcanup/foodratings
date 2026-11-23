@@ -20,6 +20,25 @@ export default function DishRating() {
 
   const hasInitialized = useRef(false)
 
+  const isDishNameBlank = () => !dish?.name?.trim()
+
+  const blockBlankDishNavigation = () => {
+    if (!isDishNameBlank()) return false
+    alert('Dish name is blank')
+    return true
+  }
+
+  useEffect(() => {
+    const handleBeforeUnload = (event) => {
+      if (dish?.name?.trim()) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [dish?.name])
+
   useEffect(() => {
     const isNew = dishId === 'new'
     if (isNew) {
@@ -238,6 +257,7 @@ export default function DishRating() {
   }
 
   const deleteDish = async () => {
+    if (blockBlankDishNavigation()) return
     await supabase.from('ratings').delete().eq('dish_id', dish.id)
     await supabase.from('dishes').delete().eq('id', dish.id)
     navigate(`/restaurant/${dish.restaurant_id}`)
@@ -260,6 +280,7 @@ export default function DishRating() {
         <PageHeader
           title={restaurant?.name || 'Restaurant'}
           titleTo={restaurant ? `/restaurant/${restaurant.id}` : undefined}
+          onNavigationAttempt={blockBlankDishNavigation}
         />
       </div>
 
@@ -410,8 +431,8 @@ export default function DishRating() {
       <button onClick={addRating}>Add Another Rating</button>
 
       <div style={{ marginTop: '2em' }}>
-        <button onClick={() => navigate(`/restaurant/${dish.restaurant_id}`)}>Close and View Restaurant</button>
-        <button onClick={() => navigate(`/restaurant/${dish.restaurant_id}/dish/new?ts=${Date.now()}`)}>Close and Add Dish</button>
+        <button onClick={() => !blockBlankDishNavigation() && navigate(`/restaurant/${dish.restaurant_id}`)}>Close and View Restaurant</button>
+        <button onClick={() => !blockBlankDishNavigation() && navigate(`/restaurant/${dish.restaurant_id}/dish/new?ts=${Date.now()}`)}>Close and Add Dish</button>
         <button onClick={deleteDish}>Delete Dish</button>
       </div>
     </div>

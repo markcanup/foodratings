@@ -72,12 +72,12 @@ export default function ViewRestaurant() {
 
   const filteredDishes = dishes.filter(d =>
     (!filterUserId || ratingsByDish[d.id]?.some(r => r.user_id === filterUserId)) &&
-    (!filterDish || d.name.toLowerCase().includes(filterDish.toLowerCase()))
+    (!filterDish || (d.name || '').toLowerCase().includes(filterDish.toLowerCase()))
   )
 
   const sortedDishes = [...filteredDishes].sort((a, b) => {
-    if (sortOption === 'alpha') return a.name.localeCompare(b.name)
-    if (sortOption === 'alpha_rev') return b.name.localeCompare(a.name)
+    if (sortOption === 'alpha') return (a.name || '').localeCompare(b.name || '')
+    if (sortOption === 'alpha_rev') return (b.name || '').localeCompare(a.name || '')
 
     if (sortOption === 'rating') {
       const avgA = getAverageRatingForDish(a.id) || 0
@@ -155,7 +155,7 @@ export default function ViewRestaurant() {
           {restaurantRating && (
             <p>
               <strong>Restaurant rating:</strong> {restaurantRating} ★
-              {hasRatingOverride ? ' (override)' : ' (calculated from dish ratings)'}
+              {hasRatingOverride ? ' (override)' : ' (calculated)'}
             </p>
           )}
           {restaurant?.comments && <p><strong>Comments:</strong> {restaurant.comments}</p>}
@@ -166,9 +166,9 @@ export default function ViewRestaurant() {
       <ul>
         {sortedDishes.map(dish => (
           <li key={dish.id} style={{ marginBottom: '1rem' }}>
-            <Link to={`/restaurant/${id}/dish/${dish.id}`}><strong>{dish.name}</strong></Link>
-	    {dish.comments && <div><em>{dish.comments}</em></div>}
-	    <ul>
+            <Link to={`/restaurant/${id}/dish/${dish.id}`}><strong>{dish.name?.trim() || '(blank)'}</strong></Link>
+            {dish.comments && <div><em>{dish.comments}</em></div>}
+            <ul>
               {(ratingsByDish[dish.id] || [])
                 .filter(rating => !filterUserId || rating.user_id === filterUserId)
                 .map(rating => (

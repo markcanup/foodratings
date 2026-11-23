@@ -116,7 +116,7 @@ export default function MainPage() {
       if (restaurantFilter && !r.name.toLowerCase().includes(restaurantFilter.toLowerCase())) return false
       if (selectedCuisineId && r.cuisine_id !== selectedCuisineId) return false
       const dishesInRest = getRestaurantDishes(r)
-      if (dishFilter && !dishesInRest.some(d => d.name.toLowerCase().includes(dishFilter.toLowerCase()))) return false
+      if (dishFilter && !dishesInRest.some(d => (d.name || '').toLowerCase().includes(dishFilter.toLowerCase()))) return false
       if (selectedUserId) {
         const hasMatchingRating = dishesInRest.some(dish =>
           (dish.ratings || []).some(rt => rt.user_id === selectedUserId)
@@ -313,8 +313,8 @@ export default function MainPage() {
               {displayMode === 'dishes' && (
                 <ul>
                   {restaurantDishes
-                    .filter(d => !dishFilter || d.name.toLowerCase().includes(dishFilter.toLowerCase()))
-                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .filter(d => !dishFilter || (d.name || '').toLowerCase().includes(dishFilter.toLowerCase()))
+                    .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
                     .map(d => {
                       const dishRatings = (d.ratings || [])
                         .filter(rating => typeof rating.rating === 'number')
@@ -323,7 +323,7 @@ export default function MainPage() {
                       const ratingSummary = uniqueRatings.map(stars => `${stars} ★`).join(' and ')
                       return (
                         <li key={d.id}>
-                          <Link to={`/restaurant/${r.id}/dish/${d.id}`}>{d.name}</Link>
+                          <Link to={`/restaurant/${r.id}/dish/${d.id}`}>{d.name?.trim() || '(blank)'}</Link>
                           {ratingSummary && <span style={{ marginLeft: '0.5rem', color: '#666' }}>- {ratingSummary}</span>}
                         </li>
                       )

@@ -12,6 +12,13 @@ const EMPTY_FORM = {
   rating: ''
 }
 
+function formatLastOrderDate(value) {
+  if (!value) return 'No orders'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'No orders'
+  return `Last order: ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(date)}`
+}
+
 export default function EditRestaurant() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -261,6 +268,7 @@ export default function EditRestaurant() {
                   <strong>{merchant.currentName}</strong>
                   <small>{merchant.currentAddress || 'No address provided'}</small>
                   <small>{[merchant.provider, merchant.accountLabel].filter(Boolean).join(' · ')}</small>
+                  <small>{formatLastOrderDate(merchant.lastOrderAt)}</small>
                 </div>
                 <div className="restaurant-linkages__merchant-actions">
                   <button type="button" className="secondary-button" onClick={() => syncName(merchant)}>
@@ -287,7 +295,7 @@ export default function EditRestaurant() {
                 <option value="">Select an external merchant…</option>
                 {availableMerchants.map(merchant => (
                   <option key={merchant.id} value={merchant.id}>
-                    {merchant.currentName}{merchant.currentAddress ? ` — ${merchant.currentAddress}` : ''}
+                    {merchant.currentName} — {formatLastOrderDate(merchant.lastOrderAt)}
                   </option>
                 ))}
               </select>
