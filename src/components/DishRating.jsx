@@ -257,7 +257,6 @@ export default function DishRating() {
   }
 
   const deleteDish = async () => {
-    if (blockBlankDishNavigation()) return
     await supabase.from('ratings').delete().eq('dish_id', dish.id)
     await supabase.from('dishes').delete().eq('id', dish.id)
     navigate(`/restaurant/${dish.restaurant_id}`)
