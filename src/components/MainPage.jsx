@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 import PageHeader from './PageHeader'
+import ListStatus from './ListStatus'
 
 export default function MainPage() {
   const [restaurants, setRestaurants] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [users, setUsers] = useState([])
   const [cuisines, setCuisines] = useState([])
   const [isAdmin, setIsAdmin] = useState(false)
@@ -27,45 +30,48 @@ export default function MainPage() {
     document.title = 'Restaurant Ratings - Main Page'
 
     const fetchData = async () => {
-      const [
-        { data: restData, error: restError },
-        { data: userData, error: userError },
-        { data: cuisineData, error: cuisineError }
-      ] = await Promise.all([
-        supabase
-          .from('restaurants')
-          .select(`
-            *,
-            dishes (
+      try {
+        const [
+          { data: restData, error: restError },
+          { data: userData, error: userError },
+          { data: cuisineData, error: cuisineError }
+        ] = await Promise.all([
+          supabase
+            .from('restaurants')
+            .select(`
               *,
-              ratings (
+              dishes (
                 *,
-                users:users!ratings_user_id_fkey (id, name)
+                ratings (
+                  *,
+                  users:users!ratings_user_id_fkey (id, name)
+                )
               )
-            )
-          `),
-        supabase.from('users').select('*'),
-        supabase.from('cuisines').select('*')
-      ])
+            `),
+          supabase.from('users').select('*'),
+          supabase.from('cuisines').select('*')
+        ])
 
-      if (restError) {
-        alert('Error loading restaurants: ' + restError.message)
-        return
+        if (restError) {
+          throw restError
+        }
+
+        if (userError) {
+          throw userError
+        }
+
+        if (cuisineError) {
+          throw cuisineError
+        }
+
+        setRestaurants(restData || [])
+        setUsers(userData || [])
+        setCuisines(cuisineData || [])
+      } catch {
+        setLoadError(true)
+      } finally {
+        setLoading(false)
       }
-
-      if (userError) {
-        alert('Error loading users: ' + userError.message)
-        return
-      }
-
-      if (cuisineError) {
-        alert('Error loading cuisines: ' + cuisineError.message)
-        return
-      }
-
-      setRestaurants(restData || [])
-      setUsers(userData || [])
-      setCuisines(cuisineData || [])
     }
 
     fetchData()
@@ -269,7 +275,7 @@ export default function MainPage() {
     </div>
 
       <h2>Search Results</h2>
-      {filteredRestaurants.length === 0 && <p>No matching restaurants found.</p>}
+      <ListStatus item="restaurants" loading={loading} error={loadError} count={filteredRestaurants.length} />
       <ul>
         {filteredRestaurants.map(r => {
           const average = getAverageRating(r)

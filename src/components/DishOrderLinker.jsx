@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabaseClient'
+import { defaultDishNameSource } from '../lib/dishNameSource'
 import './dish-order-linker.css'
 
 const CUSTOMIZATION_NAME_KEYS = [
@@ -174,29 +175,30 @@ export default function DishOrderLinker({ dish, onDishNameChange, onOrderDateSel
     if (selectedItemId && !visibleOrderItems.some(item => item.id === selectedItemId)) {
       setSelectedItemId('')
       setSelectedComponentKeys([])
+      setDishNameSource('')
     }
   }, [selectedItemId, visibleOrderItems])
 
   const handleItemChange = (itemId) => {
     const item = visibleOrderItems.find(entry => entry.id === itemId)
     const associatedKeys = new Set((item?.associations || []).map(association => association.componentKey))
-    const availableKeys = item
-      ? componentsForItem(item).filter(component => !associatedKeys.has(component.key)).map(component => component.key)
-      : []
+    const components = item ? componentsForItem(item) : []
+    const availableKeys = components.filter(component => !associatedKeys.has(component.key)).map(component => component.key)
 
     setSelectedItemId(itemId)
     setSelectedComponentKeys(availableKeys)
-    setDishNameSource(itemId && !dish.name?.trim() ? 'menu-item-name' : '')
+    setDishNameSource(defaultDishNameSource(components, availableKeys))
     setMenuOpen(false)
     setError('')
     setNotice('')
   }
 
   const toggleComponent = (key) => {
-    if (selectedComponentKeys.includes(key) && dishNameSource === key) setDishNameSource('')
-    setSelectedComponentKeys(current => current.includes(key)
-      ? current.filter(componentKey => componentKey !== key)
-      : [...current, key])
+    const nextKeys = selectedComponentKeys.includes(key)
+      ? selectedComponentKeys.filter(componentKey => componentKey !== key)
+      : [...selectedComponentKeys, key]
+    setSelectedComponentKeys(nextKeys)
+    setDishNameSource(defaultDishNameSource(selectedItemComponents, nextKeys))
   }
 
   const handleAssociate = async () => {

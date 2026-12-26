@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 import PageHeader from './PageHeader'
 import DishOrderLinker from './DishOrderLinker'
+import { formatDishNameInput } from '../lib/dishNameInput'
+import './dish-name-input.css'
 
 const LAST_SELECTED_DATE_KEY = 'lastSelectedDate'
 const LAST_SELECTED_DATE_TIMESTAMP_KEY = 'lastSelectedDateTimestamp'
@@ -19,8 +21,12 @@ export default function DishRating() {
   const [loading, setLoading] = useState(true)
 
   const hasInitialized = useRef(false)
+  const dishNameInput = useRef(null)
+  const initialDishName = useRef('')
+  const composingDishName = useRef(false)
+  const dishNameSaveQueue = useRef(Promise.resolve())
 
-  const isDishNameBlank = () => !dish?.name?.trim()
+  const isDishNameBlank = () => !(dishNameInput.current?.value ?? dish?.name)?.trim()
 
   const blockBlankDishNavigation = () => {
     if (!isDishNameBlank()) return false
@@ -30,7 +36,7 @@ export default function DishRating() {
 
   useEffect(() => {
     const handleBeforeUnload = (event) => {
-      if (dish?.name?.trim()) return
+      if ((dishNameInput.current?.value ?? dish?.name)?.trim()) return
       event.preventDefault()
       event.returnValue = ''
     }
@@ -95,6 +101,7 @@ export default function DishRating() {
       }
 
       setUsers(usersData || [])
+      initialDishName.current = dishData?.name || ''
       setDish(dishData || null)
       setRestaurant(restaurantData || null)
       // If there are no ratings, create a blank one
@@ -121,10 +128,10 @@ export default function DishRating() {
     await supabase.from('dishes').update(updatedDish).eq('id', dish.id)
   }
 
-  const handleDishChange = async (field, value) => {
-    const updatedDish = { ...dish, [field]: value }
-    setDish(updatedDish)
-    if (dishId) {
+  const saveDishField = async (field, value) => {
+    if (!dishId) return
+
+    const save = async () => {
       const { error } = await supabase
         .from('dishes')
         .update({ [field]: value })
@@ -134,13 +141,24 @@ export default function DishRating() {
         alert(`There was a problem saving the dish: ${error.message}. Please try again.`)
       }
     }
+
+    if (field === 'name') {
+      dishNameSaveQueue.current = dishNameSaveQueue.current.catch(() => {}).then(save)
+      await dishNameSaveQueue.current
+    } else {
+      await save()
+    }
   }
 
-  const handleDishNameChange = async (event) => {
-    const { value } = event.target
-    const nextValue = formatDishNameInput(dish?.name || '', value)
+  const handleDishChange = (field, value) => {
+    if (field === 'name' && dishNameInput.current) dishNameInput.current.value = value
+    setDish(current => ({ ...current, [field]: value }))
+    return saveDishField(field, value)
+  }
 
-    await handleDishChange('name', nextValue)
+  const handleDishNameInput = (value, shouldSave) => {
+    setDish(current => ({ ...current, name: value }))
+    if (shouldSave) saveDishField('name', formatDishNameInput(value))
   }
 
   const handleRatingChange = async (index, field, value) => {
@@ -287,8 +305,24 @@ export default function DishRating() {
 
       <input
         type="text"
-        value={dish.name || ''}
-        onChange={handleDishNameChange}
+        ref={dishNameInput}
+        className="dish-name-input"
+        defaultValue={initialDishName.current}
+        autoCapitalize="words"
+        onChange={(event) => handleDishNameInput(
+          event.target.value,
+          !composingDishName.current && !event.nativeEvent.isComposing
+        )}
+        onCompositionStart={() => { composingDishName.current = true }}
+        onCompositionEnd={(event) => {
+          composingDishName.current = false
+          handleDishNameInput(event.currentTarget.value, true)
+        }}
+        onBlur={(event) => {
+          const value = formatDishNameInput(event.currentTarget.value)
+          event.currentTarget.value = value
+          handleDishNameInput(value, true)
+        }}
         placeholder="Dish Name"
       />
 
@@ -460,37 +494,6 @@ function formatDateForInput(value) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
-}
-
-function formatDishNameInput(previousValue, nextValue) {
-  if (!nextValue) {
-    return nextValue
-  }
-
-  let formattedValue = ''
-
-  for (let index = 0; index < nextValue.length; index += 1) {
-    const character = nextValue[index]
-    const previousCharacter = index === 0 ? '' : nextValue[index - 1]
-    const startsWord = index === 0 || /[\s/-]/.test(previousCharacter)
-
-    if (startsWord) {
-      formattedValue += character.toUpperCase()
-      continue
-    }
-
-    const previousInputCharacter = previousValue[index]
-    const isNewCharacter = previousInputCharacter !== character
-
-    if (isNewCharacter && character >= 'A' && character <= 'Z') {
-      formattedValue += character
-      continue
-    }
-
-    formattedValue += character
-  }
-
-  return formattedValue
 }
 
 function saveDefaultRatingDate(date) {

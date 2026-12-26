@@ -2,12 +2,14 @@ import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 import PageHeader from './PageHeader'
+import ListStatus from './ListStatus'
 import './restaurant-form.css'
 
 export default function ViewRestaurant() {
   const { id } = useParams()
   const [restaurant, setRestaurant] = useState(null)
   const [dishes, setDishes] = useState([])
+  const [loadState, setLoadState] = useState({ id, loading: true, error: false })
   const [ratings, setRatings] = useState([])
   const [users, setUsers] = useState([])
   const [filterUserId, setFilterUserId] = useState('')
@@ -17,29 +19,43 @@ export default function ViewRestaurant() {
   const [sortOption, setSortOption] = useState('rating')
 
   useEffect(() => {
+    let active = true
+    setLoadState({ id, loading: true, error: false })
+
     const fetchData = async () => {
-      const { data: restaurantData } = await supabase.from('restaurants').select('*').eq('id', id).single()
-      setRestaurant(restaurantData)
+      try {
+        const { data: restaurantData, error: restaurantError } = await supabase.from('restaurants').select('*').eq('id', id).single()
+        if (restaurantError) throw restaurantError
 
-      const { data: dishData } = await supabase.from('dishes').select('*').eq('restaurant_id', id)
-      const restaurantDishes = dishData || []
-      setDishes(restaurantDishes)
+        const { data: dishData, error: dishError } = await supabase.from('dishes').select('*').eq('restaurant_id', id)
+        if (dishError) throw dishError
+        const restaurantDishes = dishData || []
 
-      if (restaurantDishes.length > 0) {
-        const { data: ratingData } = await supabase
-          .from('ratings')
-          .select('*, users(*)')
-          .in('dish_id', restaurantDishes.map(d => d.id))
-        setRatings(ratingData || [])
-      } else {
-        setRatings([])
+        let restaurantRatings = []
+        if (restaurantDishes.length > 0) {
+          const { data: ratingData, error: ratingError } = await supabase
+            .from('ratings')
+            .select('*, users(*)')
+            .in('dish_id', restaurantDishes.map(d => d.id))
+          if (ratingError) throw ratingError
+          restaurantRatings = ratingData || []
+        }
+
+        const { data: userData, error: userError } = await supabase.from('users').select('*')
+        if (userError) throw userError
+        if (!active) return
+        setRestaurant(restaurantData)
+        setDishes(restaurantDishes)
+        setRatings(restaurantRatings)
+        setUsers(userData || [])
+        setLoadState({ id, loading: false, error: false })
+      } catch {
+        if (active) setLoadState({ id, loading: false, error: true })
       }
-
-      const { data: userData } = await supabase.from('users').select('*')
-      setUsers(userData || [])
     }
 
     fetchData()
+    return () => { active = false }
   }, [id])
 
   const ratingsByDish = dishes.reduce((acc, dish) => {
@@ -162,9 +178,9 @@ export default function ViewRestaurant() {
         </section>
       )}
 
-      {sortedDishes.length === 0 && <p>No matching dishes found.</p>}
+      <ListStatus item="dishes" loading={loadState.id !== id || loadState.loading} error={loadState.error} count={sortedDishes.length} />
       <ul>
-        {sortedDishes.map(dish => (
+        {loadState.id === id && !loadState.loading && !loadState.error && sortedDishes.map(dish => (
           <li key={dish.id} style={{ marginBottom: '1rem' }}>
             <Link to={`/restaurant/${id}/dish/${dish.id}`}><strong>{dish.name?.trim() || '(blank)'}</strong></Link>
             {dish.comments && <div><em>{dish.comments}</em></div>}
