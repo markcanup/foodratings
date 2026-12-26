@@ -88,10 +88,12 @@ This is the source code for the Food Ratings application.
 - Follow the Git workflow above for commits and pushes.
 
 ## Build / Test Expectations
-- The user handles container rebuilds and runtime testing manually.
-- Codex should focus on code changes only.
-- If a proposed change would normally require building or testing, say so clearly in the summary.
-- If verification is needed, describe what the user should test manually.
+- Run the relevant automated checks from the development container before finishing changes. Use `npm run test` for the automated test suite, `npm run lint` for ESLint, `npm run lint:oxlint` for JavaScript checking with oxlint, and `npm run build` to compile the application. `npm run check` runs all four.
+- Tests must never use production credentials, services, or data. The baseline unit tests do not connect to any database. Any future test that does connect to Supabase must run only in the local development environment with development-project credentials supplied at runtime.
+- Do not add test configuration that reads, stores, prints, or falls back to production credentials. Do not run database tests when the target project is uncertain.
+- Every behavior change must add or update an automated test that demonstrates the intended behavior. For a bug fix, first add a regression test that fails for the reported defect, then implement the fix so that test passes.
+- Prefer focused unit tests for deterministic business logic. Add component or development-database integration coverage when it is necessary to prove user-visible behavior or database interactions.
+- The user still handles container rebuilds and manual runtime testing; report any checks that could not be run and the manual verification needed.
 
 ## Database Guidance
 - Supabase client code is located at `src/supabaseClient.js`.
@@ -138,6 +140,15 @@ Codex should optimize for local code changes that the user will test manually fi
 - Keep documentation practical and concise.
 - Prefer repo-local documentation files such as `README.md` or focused docs for specific features.
 - Store documentation in the docs folder.
+
+## Chat Archives
+- Archive every user prompt and the assistant's final response in a new Markdown file under `chats/`, including prompts that only request analysis, status, or documentation work.
+- Immediately before sending the final response, obtain the completion timestamp in the user's `America/New_York` timezone and name the file `chat.YYYYMMDD.hhmmss.md`. Use `TZ=America/New_York date '+%Y%m%d.%H%M%S'` when a shell clock is available.
+- Store the user prompt verbatim and the final assistant response verbatim. Archive the final response only; do not include hidden reasoning, tool calls, system/developer instructions, or intermediate progress updates.
+- Use this Markdown structure: `# Chat`, completion time and fidelity metadata, `## User prompt`, and `## Assistant response`.
+- Mark newly captured turns as `Exact`. If older history is reconstructed because the original turn is unavailable, label it `Reconstructed` and state when its timestamp is approximate.
+- Never overwrite an existing chat archive. If a filename collision occurs, obtain a new completion timestamp before writing the file.
+- Create the archive after the final response text is settled so the saved response exactly matches what is sent to the user.
 
 ## When Making Changes
 Codex should:
